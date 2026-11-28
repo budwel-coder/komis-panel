@@ -293,16 +293,24 @@ const vehicleCatalog={cars:{'Abarth':['500','595','695','124 Spider'],'Acura':['
 function setupVehicleCatalog(){
  const form=$('carForm'); if(!form)return;
  const make=form.elements.make, model=form.elements.model; if(!make||!model)return;
- make.setAttribute('list','vehicleMakes'); model.setAttribute('list','vehicleModels');
- let a=document.getElementById('vehicleMakes'),b=document.getElementById('vehicleModels');
- if(!a){a=document.createElement('datalist');a.id='vehicleMakes';make.insertAdjacentElement('afterend',a)}
- if(!b){b=document.createElement('datalist');b.id='vehicleModels';model.insertAdjacentElement('afterend',b)}
  function kind(){return activeCategory==='motorcycles'?'motorcycles':'cars'}
- function fillMakes(){a.innerHTML=Object.keys(vehicleCatalog[kind()]).sort((x,y)=>x.localeCompare(y,'pl')).map(x=>`<option value="${x.replaceAll('&','&amp;').replaceAll('"','&quot;')}"></option>`).join('');fillModels()}
- function fillModels(){const key=Object.keys(vehicleCatalog[kind()]).find(x=>x.toLocaleLowerCase('pl')===make.value.trim().toLocaleLowerCase('pl'));const models=key?vehicleCatalog[kind()][key]:[];b.innerHTML=models.map(x=>`<option value="${x.replaceAll('&','&amp;').replaceAll('"','&quot;')}"></option>`).join('')}
- make.addEventListener('input',fillModels); make.addEventListener('change',fillModels);
- refreshVehicleCatalog=fillMakes;
- fillMakes();
+ function attach(input,id){
+   let box=document.getElementById(id); if(!box){box=document.createElement('div');box.id=id;box.className='catalog-suggestions';box.style.cssText='position:absolute;z-index:9999;left:0;right:0;top:100%;max-height:220px;overflow:auto;background:white;border:1px solid #bbb;border-radius:8px;box-shadow:0 5px 16px #0002;display:none;color:#222';input.parentElement.style.position='relative';input.parentElement.appendChild(box)}
+   return box;
+ }
+ const makesBox=attach(make,'vehicleMakesSuggestions'),modelsBox=attach(model,'vehicleModelsSuggestions');
+ function renderBox(box,input,values,onPick){
+   const q=input.value.trim().toLocaleLowerCase('pl');const list=values.filter(v=>!q||v.toLocaleLowerCase('pl').includes(q)).slice(0,60);
+   box.innerHTML=list.map(v=>`<button type="button" style="display:block;width:100%;padding:10px;text-align:left;border:0;border-bottom:1px solid #eee;background:white;color:#222;font-size:16px" data-value="${v.replaceAll('&','&amp;').replaceAll('\"','&quot;')}">${v}</button>`).join('');box.style.display=list.length?'block':'none';
+   box.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.value;box.style.display='none';onPick()}));
+ }
+ function modelList(){const key=Object.keys(vehicleCatalog[kind()]).find(x=>x.toLocaleLowerCase('pl')===make.value.trim().toLocaleLowerCase('pl'));return key?vehicleCatalog[kind()][key]:[]}
+ function showMakes(){renderBox(makesBox,make,Object.keys(vehicleCatalog[kind()]).sort((x,y)=>x.localeCompare(y,'pl')),showModels)}
+ function showModels(){renderBox(modelsBox,model,modelList(),()=>{modelsBox.style.display='none'})}
+ make.addEventListener('input',showModels);make.addEventListener('focus',showMakes);make.addEventListener('click',showMakes);
+ model.addEventListener('input',showModels);model.addEventListener('focus',showModels);model.addEventListener('click',showModels);
+ document.addEventListener('click',e=>{if(!make.parentElement.contains(e.target))makesBox.style.display='none';if(!model.parentElement.contains(e.target))modelsBox.style.display='none'});
+ refreshVehicleCatalog=()=>{makesBox.style.display='none';modelsBox.style.display='none'};
 }
 
 function showDetail(id){const c=cars.find(x=>x.id===id);if(!c)return;const title=activeCategory==='other'?c.make:[c.make,c.model,c.version].filter(Boolean).join(' ');const specs=activeCategory==='cars'?[['Rok produkcji',c.year],['Przebieg',c.mileage?Number(c.mileage).toLocaleString('pl-PL')+' km':'—'],['Pojemność',c.capacity?c.capacity+' cm³':'—'],['Moc',c.power?c.power+' KM':'—'],['Paliwo',c.fuel],['Skrzynia biegów',c.gearbox],['Napęd',c.drive],['Nadwozie',c.body],['Kolor',c.color],['Drzwi',c.doors],['Pochodzenie',c.origin],['Pierwsza rejestracja',c.registration],['VIN',c.vin],['Status',c.status]]:activeCategory==='motorcycles'?[['Rok produkcji',c.year],['Przebieg',c.mileage?Number(c.mileage).toLocaleString('pl-PL')+' km':'—'],['Pojemność',c.capacity?c.capacity+' cm³':'—'],['Moc',c.power?c.power+' KM':'—'],['Status',c.status]]:[];
